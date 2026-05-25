@@ -1,0 +1,23 @@
+.PHONY: run test lint format db-up db-down migrate
+
+run:
+	uv run uvicorn app.main:app --reload
+
+test:
+	uv run pytest
+
+lint:
+	uv run ruff check .
+
+format:
+	uv run ruff format .
+	uv run ruff check . --fix
+
+db-up:
+	docker compose up -d
+
+db-down:
+	docker compose down
+
+migrate:
+	uv run alembic upgrade head
