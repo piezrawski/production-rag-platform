@@ -5,9 +5,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
 
-from app.db.models import Document
+from app.db.models import Document, DocumentChunk
 from app.db.session import get_db
 from app.schemas.documents import DocumentUploadResponse
+from app.services.chunking import split_text_into_chunks
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -44,12 +45,20 @@ async def upload_document(
         )
 
     try:
-        content.decode("utf-8")
+        text = content.decode("utf-8")
     except UnicodeDecodeError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="File must be valid UTF-8 text.",
         ) from exc
+
+    chunks = split_text_into_chunks(text)
+
+    if not chunks:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="File must contain non-empty text.",
+        )
 
     document = Document(
         filename=filename,
@@ -57,8 +66,22 @@ async def upload_document(
         file_size_bytes=len(content),
         content_sha256=sha256(content).hexdigest(),
         source_type="upload",
-        status="uploaded",
+        status="processed",
     )
+
+    for chunk in chunks:
+        document.chunks.append(
+            DocumentChunk(
+                chunk_index=chunk.index,
+                content=chunk.content,
+                token_count=chunk.token_count,
+                chunk_metadata={
+                    "strategy": "fixed_char_overlap",
+                    "max_chars": 1000,
+                    "overlap_chars": 150,
+                },
+            )
+        )
 
     db.add(document)
     db.commit()
@@ -71,4 +94,5 @@ async def upload_document(
         file_size_bytes=document.file_size_bytes,
         content_sha256=document.content_sha256,
         status=document.status,
+        chunk_count=len(document.chunks),
     )

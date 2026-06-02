@@ -24,7 +24,8 @@ def test_can_upload_txt_document() -> None:
     assert data["content_type"] == "text/plain"
     assert data["file_size_bytes"] == len(b"This is a test document.")
     assert len(data["content_sha256"]) == 64
-    assert data["status"] == "uploaded"
+    assert data["status"] == "processed"
+    assert data["chunk_count"] == 1
 
     db = SessionLocal()
     try:

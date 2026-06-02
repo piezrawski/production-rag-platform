@@ -10,3 +10,4 @@ class DocumentUploadResponse(BaseModel):
     file_size_bytes: int
     content_sha256: str
     status: str
+    chunk_count: int
