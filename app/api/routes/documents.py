@@ -1,16 +1,36 @@
 from hashlib import sha256
 from pathlib import Path
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.models import Document, DocumentChunk
 from app.db.session import get_db
-from app.schemas.documents import DocumentUploadResponse
+from app.schemas.documents import (
+    DocumentChunkResponse,
+    DocumentDetailResponse,
+    DocumentSummaryResponse,
+    DocumentUploadResponse,
+)
 from app.services.chunking import split_text_into_chunks
 
 router = APIRouter(prefix="/documents", tags=["documents"])
+
+
+def get_document_or_404(document_id: UUID, db: Session) -> Document:
+    document = db.get(Document, document_id)
+
+    if document is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document not found.",
+        )
+
+    return document
+
 
 MAX_UPLOAD_SIZE_BYTES = 2 * 1024 * 1024
 ALLOWED_EXTENSIONS = {".txt"}
@@ -96,3 +116,88 @@ async def upload_document(
         status=document.status,
         chunk_count=len(document.chunks),
     )
+
+
+@router.get("", response_model=list[DocumentSummaryResponse])
+def list_documents(
+    db: Annotated[Session, Depends(get_db)],
+    limit: int = 50,
+    offset: int = 0,
+) -> list[DocumentSummaryResponse]:
+    stmt = (
+        select(Document, func.count(DocumentChunk.id).label("chunk_count"))
+        .outerjoin(DocumentChunk)
+        .group_by(Document.id)
+        .order_by(Document.created_at.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+
+    rows = db.execute(stmt).all()
+
+    return [
+        DocumentSummaryResponse(
+            id=document.id,
+            filename=document.filename,
+            content_type=document.content_type,
+            file_size_bytes=document.file_size_bytes,
+            content_sha256=document.content_sha256,
+            status=document.status,
+            created_at=document.created_at,
+            updated_at=document.updated_at,
+            chunk_count=chunk_count,
+        )
+        for document, chunk_count in rows
+    ]
+
+
+@router.get("/{document_id}", response_model=DocumentDetailResponse)
+def get_document(
+    document_id: UUID,
+    db: Annotated[Session, Depends(get_db)],
+) -> DocumentDetailResponse:
+    document = get_document_or_404(document_id, db)
+
+    chunk_count = db.scalar(
+        select(func.count(DocumentChunk.id)).where(DocumentChunk.document_id == document.id)
+    )
+
+    return DocumentDetailResponse(
+        id=document.id,
+        filename=document.filename,
+        content_type=document.content_type,
+        file_size_bytes=document.file_size_bytes,
+        content_sha256=document.content_sha256,
+        source_type=document.source_type,
+        status=document.status,
+        created_at=document.created_at,
+        updated_at=document.updated_at,
+        chunk_count=chunk_count or 0,
+    )
+
+
+@router.get("/{document_id}/chunks", response_model=list[DocumentChunkResponse])
+def list_document_chunks(
+    document_id: UUID,
+    db: Annotated[Session, Depends(get_db)],
+) -> list[DocumentChunkResponse]:
+    document = get_document_or_404(document_id, db)
+
+    chunks = db.scalars(
+        select(DocumentChunk)
+        .where(DocumentChunk.document_id == document.id)
+        .order_by(DocumentChunk.chunk_index)
+    ).all()
+
+    return [
+        DocumentChunkResponse(
+            id=chunk.id,
+            document_id=chunk.document_id,
+            chunk_index=chunk.chunk_index,
+            content=chunk.content,
+            token_count=chunk.token_count,
+            chunk_metadata=chunk.chunk_metadata,
+            created_at=chunk.created_at,
+        )
+        for chunk in chunks
+    ]
