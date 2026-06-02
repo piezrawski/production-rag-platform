@@ -9,6 +9,8 @@ def test_can_create_document_with_chunk() -> None:
         document = Document(
             filename="sample.txt",
             content_type="text/plain",
+            file_size_bytes=123,
+            content_sha256="a" * 64,
             source_type="upload",
             status="processed",
         )

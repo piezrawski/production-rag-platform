@@ -4,6 +4,7 @@ run:
 	uv run uvicorn app.main:app --reload
 
 test:
+	uv run alembic upgrade head
 	uv run pytest
 
 lint:

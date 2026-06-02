@@ -1,0 +1,47 @@
+from uuid import UUID
+
+from fastapi.testclient import TestClient
+
+from app.db.models import Document
+from app.db.session import SessionLocal
+from app.main import app
+
+client = TestClient(app)
+
+
+def test_can_upload_txt_document() -> None:
+    response = client.post(
+        "/documents",
+        files={"file": ("sample.txt", b"This is a test document.", "text/plain")},
+    )
+
+    assert response.status_code == 201
+
+    data = response.json()
+    document_id = UUID(data["id"])
+
+    assert data["filename"] == "sample.txt"
+    assert data["content_type"] == "text/plain"
+    assert data["file_size_bytes"] == len(b"This is a test document.")
+    assert len(data["content_sha256"]) == 64
+    assert data["status"] == "uploaded"
+
+    db = SessionLocal()
+    try:
+        document = db.get(Document, document_id)
+        assert document is not None
+        assert document.filename == "sample.txt"
+
+        db.delete(document)
+        db.commit()
+    finally:
+        db.close()
+
+
+def test_rejects_non_txt_file() -> None:
+    response = client.post(
+        "/documents",
+        files={"file": ("sample.pdf", b"%PDF-1.4 fake", "application/pdf")},
+    )
+
+    assert response.status_code == 400
