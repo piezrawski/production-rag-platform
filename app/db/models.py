@@ -2,11 +2,13 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PostgresUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.core.embeddings import EMBEDDING_DIMENSIONS
 from app.db.base import Base
 
 
@@ -64,6 +66,10 @@ class DocumentChunk(Base):
         JSONB,
         nullable=False,
         default=dict,
+    )
+    embedding: Mapped[list[float] | None] = mapped_column(
+        Vector(EMBEDDING_DIMENSIONS),
+        nullable=True,
     )
 
     created_at: Mapped[datetime] = mapped_column(

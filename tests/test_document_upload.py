@@ -2,6 +2,7 @@ from uuid import UUID
 
 from fastapi.testclient import TestClient
 
+from app.core.embeddings import EMBEDDING_DIMENSIONS
 from app.db.models import Document
 from app.db.session import SessionLocal
 from app.main import app
@@ -32,7 +33,8 @@ def test_can_upload_txt_document() -> None:
         document = db.get(Document, document_id)
         assert document is not None
         assert document.filename == "sample.txt"
-
+        assert document.chunks[0].embedding is not None
+        assert len(document.chunks[0].embedding) == EMBEDDING_DIMENSIONS
         db.delete(document)
         db.commit()
     finally:

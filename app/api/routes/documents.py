@@ -16,6 +16,7 @@ from app.schemas.documents import (
     DocumentUploadResponse,
 )
 from app.services.chunking import split_text_into_chunks
+from app.services.embeddings import get_embedding_provider
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -73,6 +74,7 @@ async def upload_document(
         ) from exc
 
     chunks = split_text_into_chunks(text)
+    embedding_provider = get_embedding_provider()
 
     if not chunks:
         raise HTTPException(
@@ -100,6 +102,7 @@ async def upload_document(
                     "max_chars": 1000,
                     "overlap_chars": 150,
                 },
+                embedding=embedding_provider.embed_text(chunk.content),
             )
         )
 
