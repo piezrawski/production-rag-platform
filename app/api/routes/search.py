@@ -34,9 +34,12 @@ def search_chunks(
         select(DocumentChunk, Document, distance.label("distance"))
         .join(Document, Document.id == DocumentChunk.document_id)
         .where(DocumentChunk.embedding.is_not(None))
-        .order_by(distance)
-        .limit(request.top_k)
     )
+
+    if request.max_distance is not None:
+        stmt = stmt.where(distance <= request.max_distance)
+
+    stmt = stmt.order_by(distance).limit(request.top_k)
 
     rows = db.execute(stmt).all()
 
@@ -49,6 +52,7 @@ def search_chunks(
             content=chunk.content,
             token_count=chunk.token_count,
             distance=float(result_distance),
+            similarity=1.0 - float(result_distance),
         )
         for chunk, document, result_distance in rows
     ]

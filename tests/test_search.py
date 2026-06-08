@@ -52,6 +52,7 @@ def test_can_search_uploaded_document_chunks() -> None:
         assert data[0]["chunk_index"] == 0
         assert data[0]["content"] == content.decode("utf-8")
         assert isinstance(data[0]["distance"], float)
+        assert isinstance(data[0]["similarity"], float)
     finally:
         delete_document(document_id)
 
@@ -66,3 +67,31 @@ def test_search_rejects_blank_query() -> None:
     )
 
     assert response.status_code == 400
+
+
+def test_search_can_filter_by_max_distance() -> None:
+    content = b"Exact filter test phrase."
+
+    upload_response = client.post(
+        "/documents",
+        files={"file": ("distance-filter-test.txt", content, "text/plain")},
+    )
+
+    assert upload_response.status_code == 201
+
+    document_id = UUID(upload_response.json()["id"])
+
+    try:
+        response = client.post(
+            "/search",
+            json={
+                "query": "Completely different query text",
+                "top_k": 5,
+                "max_distance": 0.0,
+            },
+        )
+
+        assert response.status_code == 200
+        assert response.json() == []
+    finally:
+        delete_document(document_id)
