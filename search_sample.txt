@@ -1,0 +1,1 @@
+Vector search manual test document.
