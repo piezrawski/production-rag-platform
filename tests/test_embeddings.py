@@ -1,7 +1,7 @@
 import pytest
 
 from app.core.embeddings import EMBEDDING_DIMENSIONS
-from app.services.embeddings import DeterministicHashEmbeddingProvider
+from app.services.embeddings import DeterministicHashEmbeddingProvider, OpenAIEmbeddingProvider
 
 
 def test_hash_embedding_provider_returns_expected_dimensions() -> None:
@@ -27,3 +27,8 @@ def test_hash_embedding_provider_rejects_empty_text() -> None:
 
     with pytest.raises(ValueError):
         provider.embed_text("   ")
+
+
+def test_openai_embedding_requires_api_key() -> None:
+    with pytest.raises(ValueError):
+        OpenAIEmbeddingProvider(api_key="", model="text-embedding-3-small")

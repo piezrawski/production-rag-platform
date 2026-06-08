@@ -35,6 +35,9 @@ def test_can_upload_txt_document() -> None:
         assert document.filename == "sample.txt"
         assert document.chunks[0].embedding is not None
         assert len(document.chunks[0].embedding) == EMBEDDING_DIMENSIONS
+        assert document.chunks[0].chunk_metadata["embedding_dimensions"] == EMBEDDING_DIMENSIONS
+        assert "embedding_provider" in document.chunks[0].chunk_metadata
+        assert "embedding_model" in document.chunks[0].chunk_metadata
         db.delete(document)
         db.commit()
     finally:

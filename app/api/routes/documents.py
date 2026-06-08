@@ -7,6 +7,8 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
+from app.core.embeddings import EMBEDDING_DIMENSIONS
 from app.db.models import Document, DocumentChunk
 from app.db.session import get_db
 from app.schemas.documents import (
@@ -74,13 +76,15 @@ async def upload_document(
         ) from exc
 
     chunks = split_text_into_chunks(text)
-    embedding_provider = get_embedding_provider()
 
     if not chunks:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="File must contain non-empty text.",
         )
+
+    settings = get_settings()
+    embedding_provider = get_embedding_provider()
 
     document = Document(
         filename=filename,
@@ -101,6 +105,11 @@ async def upload_document(
                     "strategy": "fixed_char_overlap",
                     "max_chars": 1000,
                     "overlap_chars": 150,
+                    "embedding_provider": settings.embedding_provider,
+                    "embedding_model": settings.openai_embedding_model
+                    if settings.embedding_provider == "openai"
+                    else "deterministic-hash",
+                    "embedding_dimensions": EMBEDDING_DIMENSIONS,
                 },
                 embedding=embedding_provider.embed_text(chunk.content),
             )
