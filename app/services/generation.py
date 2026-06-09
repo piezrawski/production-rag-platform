@@ -1,21 +1,57 @@
 from typing import Protocol
 
 from openai import OpenAI
+from pydantic import BaseModel, Field
 
 from app.core.config import get_settings
 from app.services.retrieval import RetrievedChunk
 
 
+class GeneratedAnswer(BaseModel):
+    answer: str = Field(
+        description=(
+            "The final answer using only the provided context. "
+            "Use an empty string if the context is insufficient."
+        )
+    )
+    is_answerable: bool = Field(
+        description="Whether the provided context contains enough information to answer."
+    )
+    used_source_numbers: list[int] = Field(
+        description=(
+            "1-based source numbers used to answer. "
+            "Only include source numbers that appear in the provided context."
+        )
+    )
+    reasoning_summary: str = Field(
+        description=(
+            "Short evidence summary explaining why the answer is supported. "
+            "Do not include hidden chain-of-thought."
+        )
+    )
+    confidence: float = Field(
+        ge=0.0,
+        le=1.0,
+        description="Confidence that the answer is fully supported by the provided context.",
+    )
+
+
 class GenerationProvider(Protocol):
-    def generate_answer(self, question: str, chunks: list[RetrievedChunk]) -> str: ...
+    def generate_answer(self, question: str, chunks: list[RetrievedChunk]) -> GeneratedAnswer: ...
 
 
 class FakeGenerationProvider:
-    def generate_answer(self, question: str, chunks: list[RetrievedChunk]) -> str:
+    def generate_answer(self, question: str, chunks: list[RetrievedChunk]) -> GeneratedAnswer:
         if not chunks:
             raise ValueError("Cannot generate answer without context chunks")
 
-        return f"Based on the provided context, the answer is: {chunks[0].content}"
+        return GeneratedAnswer(
+            answer=f"Based on the provided context, the answer is: {chunks[0].content}",
+            is_answerable=True,
+            used_source_numbers=[1],
+            reasoning_summary="The first retrieved chunk directly contains the answer.",
+            confidence=1.0,
+        )
 
 
 class OpenAIGenerationProvider:
@@ -26,40 +62,44 @@ class OpenAIGenerationProvider:
         self.client = OpenAI(api_key=api_key)
         self.model = model
 
-    def generate_answer(self, question: str, chunks: list[RetrievedChunk]) -> str:
+    def generate_answer(self, question: str, chunks: list[RetrievedChunk]) -> GeneratedAnswer:
         if not chunks:
             raise ValueError("Cannot generate answer without context chunks")
 
         context = build_context(chunks)
 
-        response = self.client.responses.create(
+        response = self.client.responses.parse(
             model=self.model,
             instructions=(
                 "You are a grounded RAG answer generator. "
                 "Answer only using the provided context. "
-                "If the context does not contain the answer, "
-                "say that the provided context is insufficient. "
                 "Do not use outside knowledge. "
-                "Keep the answer concise."
+                "If the context is insufficient, set is_answerable=false, "
+                "answer to an empty string, used_source_numbers to an empty list, "
+                "and explain briefly in reasoning_summary. "
+                "Use 1-based source numbers from the provided context."
             ),
-            input=(f"Question:\n{question}\n\nContext:\n{context}\n\nAnswer:"),
+            input=(
+                f"Question:\n{question}\n\nContext:\n{context}\n\nReturn the structured answer."
+            ),
+            text_format=GeneratedAnswer,
         )
 
-        answer = response.output_text.strip()
+        parsed = response.output_parsed
 
-        if not answer:
-            raise ValueError("OpenAI returned an empty answer")
+        if parsed is None:
+            raise ValueError("OpenAI returned no structured parsed output")
 
-        return answer
+        return parsed
 
 
 def build_context(chunks: list[RetrievedChunk]) -> str:
     return "\n\n".join(
         (
-            f"[source:{index}] "
-            f"document={chunk.document_filename} "
+            f"[source:{index}]\n"
+            f"document={chunk.document_filename}\n"
             f"chunk_index={chunk.chunk_index}\n"
-            f"{chunk.content}"
+            f"content={chunk.content}"
         )
         for index, chunk in enumerate(chunks, start=1)
     )

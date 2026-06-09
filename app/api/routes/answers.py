@@ -10,7 +10,7 @@ from app.schemas.answers import (
     AnswerResponse,
 )
 from app.services.generation import get_generation_provider
-from app.services.retrieval import retrieve_chunks
+from app.services.retrieval import RetrievedChunk, retrieve_chunks
 
 router = APIRouter(prefix="/answers", tags=["answers"])
 
@@ -41,22 +41,76 @@ def answer_question(
             citations=[],
             used_chunks=0,
             fallback_reason="No sufficiently relevant context was found.",
+            confidence=None,
+            reasoning_summary=None,
         )
 
     generation_provider = get_generation_provider()
-    answer = generation_provider.generate_answer(question=question, chunks=chunks)
+    generated = generation_provider.generate_answer(question=question, chunks=chunks)
+
+    valid_source_numbers = get_valid_source_numbers(
+        used_source_numbers=generated.used_source_numbers,
+        chunks=chunks,
+    )
+
+    if not generated.is_answerable:
+        return AnswerResponse(
+            answer=None,
+            citations=[],
+            used_chunks=0,
+            fallback_reason="The retrieved context was insufficient to answer the question.",
+            confidence=generated.confidence,
+            reasoning_summary=generated.reasoning_summary,
+        )
+
+    if not valid_source_numbers:
+        return AnswerResponse(
+            answer=None,
+            citations=[],
+            used_chunks=0,
+            fallback_reason="The model did not cite any valid retrieved source.",
+            confidence=generated.confidence,
+            reasoning_summary=generated.reasoning_summary,
+        )
+
+    cited_chunks = [chunks[source_number - 1] for source_number in valid_source_numbers]
 
     return AnswerResponse(
-        answer=answer,
+        answer=generated.answer,
         citations=[
-            AnswerCitationResponse(
-                document_id=chunk.document_id,
-                document_filename=chunk.document_filename,
-                chunk_id=chunk.chunk_id,
-                chunk_index=chunk.chunk_index,
-            )
-            for chunk in chunks
+            build_citation(source_number=source_number, chunk=chunk)
+            for source_number, chunk in zip(valid_source_numbers, cited_chunks, strict=True)
         ],
-        used_chunks=len(chunks),
+        used_chunks=len(cited_chunks),
         fallback_reason=None,
+        confidence=generated.confidence,
+        reasoning_summary=generated.reasoning_summary,
+    )
+
+
+def get_valid_source_numbers(
+    used_source_numbers: list[int],
+    chunks: list[RetrievedChunk],
+) -> list[int]:
+    seen: set[int] = set()
+    valid_source_numbers: list[int] = []
+
+    for source_number in used_source_numbers:
+        if source_number in seen:
+            continue
+
+        if 1 <= source_number <= len(chunks):
+            valid_source_numbers.append(source_number)
+            seen.add(source_number)
+
+    return valid_source_numbers
+
+
+def build_citation(source_number: int, chunk: RetrievedChunk) -> AnswerCitationResponse:
+    return AnswerCitationResponse(
+        source_number=source_number,
+        document_id=chunk.document_id,
+        document_filename=chunk.document_filename,
+        chunk_id=chunk.chunk_id,
+        chunk_index=chunk.chunk_index,
     )

@@ -21,3 +21,5 @@ class AnswerResponse(BaseModel):
     citations: list[AnswerCitationResponse]
     used_chunks: int
     fallback_reason: str | None
+    confidence: float | None
+    reasoning_summary: str | None

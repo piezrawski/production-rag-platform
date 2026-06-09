@@ -1,12 +1,24 @@
 from uuid import UUID
 
+import pytest
 from fastapi.testclient import TestClient
 
+from app.api.routes import answers as answers_route
 from app.db.models import Document
 from app.db.session import SessionLocal
 from app.main import app
+from app.services.generation import FakeGenerationProvider
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def use_fake_generation_provider(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        answers_route,
+        "get_generation_provider",
+        lambda: FakeGenerationProvider(),
+    )
 
 
 def delete_document(document_id: UUID) -> None:
@@ -51,6 +63,8 @@ def test_can_answer_question_with_retrieved_context() -> None:
         assert "Customers can return unused products within 30 days." in data["answer"]
         assert data["used_chunks"] >= 1
         assert data["fallback_reason"] is None
+        assert data["confidence"] == 1.0
+        assert data["reasoning_summary"]
         assert len(data["citations"]) == data["used_chunks"]
         assert any(
             citation["document_id"] == str(document_id)
@@ -92,6 +106,8 @@ def test_answer_returns_fallback_when_no_relevant_context() -> None:
         assert data["citations"] == []
         assert data["used_chunks"] == 0
         assert data["fallback_reason"] == "No sufficiently relevant context was found."
+        assert data["confidence"] is None
+        assert data["reasoning_summary"] is None
     finally:
         delete_document(document_id)
 

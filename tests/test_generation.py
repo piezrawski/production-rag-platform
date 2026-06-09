@@ -18,16 +18,20 @@ def make_retrieved_chunk(content: str = "Test context.") -> RetrievedChunk:
     )
 
 
-def test_fake_generation_provider_uses_first_chunk() -> None:
+def test_fake_generation_provider_returns_structured_answer() -> None:
     provider = FakeGenerationProvider()
     chunk = make_retrieved_chunk("Customers can return products within 30 days.")
 
-    answer = provider.generate_answer(
+    generated = provider.generate_answer(
         question="What is the return period?",
         chunks=[chunk],
     )
 
-    assert "Customers can return products within 30 days." in answer
+    assert generated.is_answerable is True
+    assert "Customers can return products within 30 days." in generated.answer
+    assert generated.used_source_numbers == [1]
+    assert generated.confidence == 1.0
+    assert generated.reasoning_summary
 
 
 def test_fake_generation_provider_rejects_empty_context() -> None:
