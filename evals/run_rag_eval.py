@@ -69,6 +69,7 @@ def run_case(case: dict[str, Any]) -> dict[str, Any]:
 
     expected_document_filename = case["expected_document_filename"]
     expected_answer_terms = case["expected_answer_terms"]
+    forbidden_answer_terms = case.get("forbidden_answer_terms", [])
 
     cited_filenames = {citation["document_filename"] for citation in data["citations"]}
 
@@ -81,7 +82,12 @@ def run_case(case: dict[str, Any]) -> dict[str, Any]:
         contains_expected_terms = all(
             term.lower() in answer.lower() for term in expected_answer_terms
         )
-        passed = cited_expected_document and contains_expected_terms
+        contains_forbidden_terms = any(
+            term.lower() in answer.lower() for term in forbidden_answer_terms
+        )
+        passed = (
+            cited_expected_document and contains_expected_terms and not contains_forbidden_terms
+        )
 
     clear_documents()
 
@@ -91,6 +97,7 @@ def run_case(case: dict[str, Any]) -> dict[str, Any]:
         "answer": data["answer"],
         "citations": data["citations"],
         "fallback_reason": data["fallback_reason"],
+        "forbidden_answer_terms": forbidden_answer_terms,
     }
 
 
