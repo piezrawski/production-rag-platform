@@ -29,3 +29,6 @@ quality:
 	uv run ruff check .
 	uv run alembic upgrade head
 	uv run pytest
+
+eval:
+	uv run python -m evals.run_rag_eval

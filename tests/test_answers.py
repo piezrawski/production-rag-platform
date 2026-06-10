@@ -59,6 +59,10 @@ def test_can_answer_question_with_retrieved_context() -> None:
 
         data = answer_response.json()
 
+        # import ipdb; 
+        # #code
+        # ipdb.set_trace()
+
         assert data["answer"] is not None
         assert "Customers can return unused products within 30 days." in data["answer"]
         assert data["used_chunks"] >= 1

@@ -1,0 +1,46 @@
+[
+  {
+    "name": "refund_period",
+    "documents": [
+      {
+        "filename": "refund_policy.txt",
+        "content": "Customers can return unused products within 30 days. Returned products must be unused and in original packaging."
+      },
+      {
+        "filename": "shipping_policy.txt",
+        "content": "Standard shipping usually takes 5 to 7 business days after order processing."
+      }
+    ],
+    "question": "What is the refund period?",
+    "expected_document_filename": "refund_policy.txt",
+    "expected_answer_terms": ["30 days"]
+  },
+  {
+    "name": "shipping_time",
+    "documents": [
+      {
+        "filename": "refund_policy.txt",
+        "content": "Customers can return unused products within 30 days."
+      },
+      {
+        "filename": "shipping_policy.txt",
+        "content": "Standard shipping usually takes 5 to 7 business days after order processing."
+      }
+    ],
+    "question": "How long does standard shipping take?",
+    "expected_document_filename": "shipping_policy.txt",
+    "expected_answer_terms": ["5", "7", "business days"]
+  },
+  {
+    "name": "insufficient_context",
+    "documents": [
+      {
+        "filename": "refund_policy.txt",
+        "content": "Customers can return unused products within 30 days."
+      }
+    ],
+    "question": "What payment methods are accepted?",
+    "expected_document_filename": null,
+    "expected_answer_terms": []
+  }
+]
