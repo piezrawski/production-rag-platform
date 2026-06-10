@@ -82,7 +82,7 @@ def run_case(case: dict[str, Any]) -> dict[str, Any]:
             term.lower() in answer.lower() for term in expected_answer_terms
         )
         passed = cited_expected_document and contains_expected_terms
-    
+
     clear_documents()
 
     return {

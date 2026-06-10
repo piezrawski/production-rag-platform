@@ -10,15 +10,19 @@ class AnswerRequest(BaseModel):
 
 
 class AnswerCitationResponse(BaseModel):
+    source_number: int
     document_id: UUID
     document_filename: str
     chunk_id: UUID
     chunk_index: int
+    distance: float
+    similarity: float
 
 
 class AnswerResponse(BaseModel):
     answer: str | None
     citations: list[AnswerCitationResponse]
+    retrieved_chunks: int
     used_chunks: int
     fallback_reason: str | None
     confidence: float | None

@@ -59,7 +59,7 @@ def test_can_answer_question_with_retrieved_context() -> None:
 
         data = answer_response.json()
 
-        # import ipdb; 
+        # import ipdb;
         # #code
         # ipdb.set_trace()
 
@@ -70,6 +70,8 @@ def test_can_answer_question_with_retrieved_context() -> None:
         assert data["confidence"] == 1.0
         assert data["reasoning_summary"]
         assert len(data["citations"]) == data["used_chunks"]
+        assert isinstance(data["citations"][0]["distance"], float)
+        assert isinstance(data["citations"][0]["similarity"], float)
         assert any(
             citation["document_id"] == str(document_id)
             and citation["document_filename"] == "answer-test.txt"
@@ -108,6 +110,7 @@ def test_answer_returns_fallback_when_no_relevant_context() -> None:
 
         assert data["answer"] is None
         assert data["citations"] == []
+        assert data["retrieved_chunks"] == 0
         assert data["used_chunks"] == 0
         assert data["fallback_reason"] == "No sufficiently relevant context was found."
         assert data["confidence"] is None

@@ -39,6 +39,7 @@ def answer_question(
         return AnswerResponse(
             answer=None,
             citations=[],
+            retrieved_chunks=0,
             used_chunks=0,
             fallback_reason="No sufficiently relevant context was found.",
             confidence=None,
@@ -53,12 +54,26 @@ def answer_question(
         chunks=chunks,
     )
 
+    answer_text = generated.answer.strip()
+
     if not generated.is_answerable:
         return AnswerResponse(
             answer=None,
             citations=[],
+            retrieved_chunks=len(chunks),
             used_chunks=0,
             fallback_reason="The retrieved context was insufficient to answer the question.",
+            confidence=generated.confidence,
+            reasoning_summary=generated.reasoning_summary,
+        )
+
+    if not answer_text:
+        return AnswerResponse(
+            answer=None,
+            citations=[],
+            retrieved_chunks=len(chunks),
+            used_chunks=0,
+            fallback_reason="The model returned an empty answer.",
             confidence=generated.confidence,
             reasoning_summary=generated.reasoning_summary,
         )
@@ -67,6 +82,7 @@ def answer_question(
         return AnswerResponse(
             answer=None,
             citations=[],
+            retrieved_chunks=len(chunks),
             used_chunks=0,
             fallback_reason="The model did not cite any valid retrieved source.",
             confidence=generated.confidence,
@@ -76,11 +92,12 @@ def answer_question(
     cited_chunks = [chunks[source_number - 1] for source_number in valid_source_numbers]
 
     return AnswerResponse(
-        answer=generated.answer,
+        answer=answer_text,
         citations=[
             build_citation(source_number=source_number, chunk=chunk)
             for source_number, chunk in zip(valid_source_numbers, cited_chunks, strict=True)
         ],
+        retrieved_chunks=len(chunks),
         used_chunks=len(cited_chunks),
         fallback_reason=None,
         confidence=generated.confidence,
@@ -113,4 +130,6 @@ def build_citation(source_number: int, chunk: RetrievedChunk) -> AnswerCitationR
         document_filename=chunk.document_filename,
         chunk_id=chunk.chunk_id,
         chunk_index=chunk.chunk_index,
+        distance=chunk.distance,
+        similarity=chunk.similarity,
     )
