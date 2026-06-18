@@ -1,4 +1,4 @@
-.PHONY: run test lint format format-check db-up db-down migrate eval seed-demo
+.PHONY: run test lint format format-check db-up db-down migrate quality eval seed-demo
 
 run:
 	uv run uvicorn app.main:app --reload
