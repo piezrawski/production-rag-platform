@@ -14,6 +14,9 @@ format:
 	uv run ruff format .
 	uv run ruff check . --fix
 
+format-check:
+	uv run ruff format --check .
+
 db-up:
 	docker compose up -d
 
