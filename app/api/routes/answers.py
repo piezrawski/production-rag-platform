@@ -1,8 +1,13 @@
+import logging
+from time import perf_counter
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
+from app.core.logging import log_event
+from app.core.request_context import get_request_id
 from app.db.session import get_db
 from app.schemas.answers import (
     AnswerCitationResponse,
@@ -14,6 +19,8 @@ from app.services.retrieval import RetrievedChunk, retrieve_chunks
 
 router = APIRouter(prefix="/answers", tags=["answers"])
 
+logger = logging.getLogger(__name__)
+
 
 @router.post("", response_model=AnswerResponse)
 def answer_question(
@@ -21,6 +28,9 @@ def answer_question(
     db: Annotated[Session, Depends(get_db)],
 ) -> AnswerResponse:
     question = request.question.strip()
+
+    started_at = perf_counter()
+    settings = get_settings()
 
     if not question:
         raise HTTPException(
@@ -36,6 +46,20 @@ def answer_question(
     )
 
     if not chunks:
+        log_event(
+            logger,
+            "rag_answer_fallback",
+            request_id=get_request_id(),
+            reason="no_relevant_context",
+            retrieval_mode=request.retrieval_mode,
+            top_k=request.top_k,
+            max_distance=request.max_distance,
+            retrieved_chunks=0,
+            used_chunks=0,
+            embedding_provider=settings.embedding_provider,
+            generation_provider=settings.generation_provider,
+            duration_ms=round((perf_counter() - started_at) * 1000, 2),
+        )
         return AnswerResponse(
             answer=None,
             citations=[],
@@ -57,6 +81,21 @@ def answer_question(
     answer_text = generated.answer.strip()
 
     if not generated.is_answerable:
+        log_event(
+            logger,
+            "rag_answer_fallback",
+            request_id=get_request_id(),
+            reason="model_marked_unanswerable",
+            retrieval_mode=request.retrieval_mode,
+            top_k=request.top_k,
+            max_distance=request.max_distance,
+            retrieved_chunks=len(chunks),
+            used_chunks=0,
+            embedding_provider=settings.embedding_provider,
+            generation_provider=settings.generation_provider,
+            confidence=generated.confidence,
+            duration_ms=round((perf_counter() - started_at) * 1000, 2),
+        )
         return AnswerResponse(
             answer=None,
             citations=[],
@@ -68,6 +107,21 @@ def answer_question(
         )
 
     if not answer_text:
+        log_event(
+            logger,
+            "rag_answer_fallback",
+            request_id=get_request_id(),
+            reason="empty_model_answer",
+            retrieval_mode=request.retrieval_mode,
+            top_k=request.top_k,
+            max_distance=request.max_distance,
+            retrieved_chunks=len(chunks),
+            used_chunks=0,
+            embedding_provider=settings.embedding_provider,
+            generation_provider=settings.generation_provider,
+            confidence=generated.confidence,
+            duration_ms=round((perf_counter() - started_at) * 1000, 2),
+        )
         return AnswerResponse(
             answer=None,
             citations=[],
@@ -79,6 +133,21 @@ def answer_question(
         )
 
     if not valid_source_numbers:
+        log_event(
+            logger,
+            "rag_answer_fallback",
+            request_id=get_request_id(),
+            reason="no_valid_citations",
+            retrieval_mode=request.retrieval_mode,
+            top_k=request.top_k,
+            max_distance=request.max_distance,
+            retrieved_chunks=len(chunks),
+            used_chunks=0,
+            embedding_provider=settings.embedding_provider,
+            generation_provider=settings.generation_provider,
+            confidence=generated.confidence,
+            duration_ms=round((perf_counter() - started_at) * 1000, 2),
+        )
         return AnswerResponse(
             answer=None,
             citations=[],
@@ -90,7 +159,22 @@ def answer_question(
         )
 
     cited_chunks = [chunks[source_number - 1] for source_number in valid_source_numbers]
-
+    log_event(
+        logger,
+        "rag_answer_completed",
+        request_id=get_request_id(),
+        retrieval_mode=request.retrieval_mode,
+        top_k=request.top_k,
+        max_distance=request.max_distance,
+        retrieved_chunks=len(chunks),
+        used_chunks=len(cited_chunks),
+        embedding_provider=settings.embedding_provider,
+        generation_provider=settings.generation_provider,
+        confidence=generated.confidence,
+        min_citation_distance=min(chunk.distance for chunk in cited_chunks),
+        max_citation_distance=max(chunk.distance for chunk in cited_chunks),
+        duration_ms=round((perf_counter() - started_at) * 1000, 2),
+    )
     return AnswerResponse(
         answer=answer_text,
         citations=[
