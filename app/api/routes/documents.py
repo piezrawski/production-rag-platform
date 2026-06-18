@@ -19,6 +19,7 @@ from app.schemas.documents import (
 )
 from app.services.chunking import split_text_into_chunks
 from app.services.embeddings import get_embedding_provider
+from app.services.text_extraction import TextExtractionError, extract_text_from_upload
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -36,8 +37,8 @@ def get_document_or_404(document_id: UUID, db: Session) -> Document:
 
 
 MAX_UPLOAD_SIZE_BYTES = 2 * 1024 * 1024
-ALLOWED_EXTENSIONS = {".txt"}
-ALLOWED_CONTENT_TYPES = {"text/plain"}
+ALLOWED_EXTENSIONS = {".txt", ".pdf"}
+ALLOWED_CONTENT_TYPES = {"text/plain", "application/pdf"}
 
 
 @router.post("", response_model=DocumentUploadResponse, status_code=status.HTTP_201_CREATED)
@@ -50,13 +51,15 @@ async def upload_document(
     if Path(filename).suffix.lower() not in ALLOWED_EXTENSIONS:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Only .txt files are supported at this stage.",
+            detail=f"Only {', '.join(ALLOWED_EXTENSIONS)} files \
+            are supported at this stage.",
         )
 
     if file.content_type not in ALLOWED_CONTENT_TYPES:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Only text/plain content type is supported at this stage.",
+            detail=f"Only {', '.join(ALLOWED_CONTENT_TYPES)} content types \
+            are supported at this stage.",
         )
 
     content = await file.read()
@@ -68,12 +71,18 @@ async def upload_document(
         )
 
     try:
-        text = content.decode("utf-8")
-    except UnicodeDecodeError as exc:
+        extracted = extract_text_from_upload(
+            filename=filename,
+            content_type=file.content_type,
+            content=content,
+        )
+    except TextExtractionError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="File must be valid UTF-8 text.",
+            detail=str(exc),
         ) from exc
+
+    text = extracted.text
 
     chunks = split_text_into_chunks(text)
 
@@ -105,6 +114,7 @@ async def upload_document(
                     "strategy": "fixed_char_overlap",
                     "max_chars": 1000,
                     "overlap_chars": 150,
+                    "extraction_method": extracted.extraction_method,
                     "embedding_provider": settings.embedding_provider,
                     "embedding_model": settings.openai_embedding_model
                     if settings.embedding_provider == "openai"
