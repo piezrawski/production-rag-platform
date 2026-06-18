@@ -55,6 +55,7 @@ def run_case(case: dict[str, Any]) -> dict[str, Any]:
             "question": case["question"],
             "top_k": 5,
             "max_distance": 0.8,
+            "retrieval_mode": "hybrid",
         },
     )
 

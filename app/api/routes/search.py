@@ -24,6 +24,7 @@ def search_chunks(
         )
 
     chunks = retrieve_chunks(
+        retrieval_mode=request.retrieval_mode,
         query=query,
         db=db,
         top_k=request.top_k,
@@ -40,6 +41,8 @@ def search_chunks(
             token_count=chunk.token_count,
             distance=chunk.distance,
             similarity=chunk.similarity,
+            retrieval_score=chunk.retrieval_score,
+            keyword_rank=chunk.keyword_rank,
         )
         for chunk in chunks
     ]
