@@ -1,4 +1,4 @@
-.PHONY: run test lint format db-up db-down migrate
+.PHONY: run test lint format format-check db-up db-down migrate eval seed-demo
 
 run:
 	uv run uvicorn app.main:app --reload
@@ -35,3 +35,7 @@ quality:
 
 eval:
 	uv run python -m evals.run_rag_eval
+
+seed-demo:
+	uv run alembic upgrade head
+	uv run python -m scripts.seed_demo
