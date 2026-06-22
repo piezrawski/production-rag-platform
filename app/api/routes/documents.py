@@ -223,3 +223,13 @@ def list_document_chunks(
         )
         for chunk in chunks
     ]
+
+
+@router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_document(
+    document_id: UUID,
+    db: Annotated[Session, Depends(get_db)],
+) -> None:
+    document = get_document_or_404(document_id, db)
+    db.delete(document)
+    db.commit()

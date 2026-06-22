@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Production RAG Demo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-gray-50 min-h-screen font-sans text-gray-800">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-gray-200 shadow-sm">
+    <div class="max-w-6xl mx-auto px-6 py-5">
+      <h1 class="text-2xl font-bold text-gray-900">Production RAG Demo</h1>
+      <p class="text-sm text-gray-500 mt-1">Upload documents and ask grounded questions.</p>
+    </div>
+  </header>
+
+  <!-- Main layout -->
+  <main class="max-w-6xl mx-auto px-6 py-8 grid grid-cols-1 lg:grid-cols-2 gap-8">
+
+    <!-- Left: Documents -->
+    <section>
+      <!-- Upload card -->
+      <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-6 mb-6">
+        <h2 class="text-lg font-semibold mb-4">Upload Document</h2>
+        <div class="flex flex-col sm:flex-row gap-3">
+          <input
+            id="fileInput"
+            type="file"
+            accept=".txt,.pdf"
+            class="block w-full text-sm text-gray-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer"
+          />
+          <button
+            id="uploadBtn"
+            class="shrink-0 bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-6 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Upload
+          </button>
+        </div>
+        <div id="uploadStatus" class="mt-3 text-sm hidden"></div>
+      </div>
+
+      <!-- Document list -->
+      <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-semibold">Documents</h2>
+          <button
+            id="refreshDocsBtn"
+            class="text-sm text-indigo-600 hover:text-indigo-800 font-medium transition-colors"
+          >
+            Refresh
+          </button>
+        </div>
+        <div id="documentList" class="space-y-3">
+          <p class="text-sm text-gray-400">Loading documents&hellip;</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right: Chat -->
+    <section>
+      <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
+        <h2 class="text-lg font-semibold mb-4">Ask a Question</h2>
+
+        <!-- Demo question buttons -->
+        <div class="flex flex-wrap gap-2 mb-4">
+          <button id="demoQ1" class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium py-1.5 px-3 rounded-lg transition-colors">
+            What is the refund period?
+          </button>
+          <button id="demoQ2" class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium py-1.5 px-3 rounded-lg transition-colors">
+            How long does standard shipping take?
+          </button>
+        </div>
+
+        <textarea
+          id="questionInput"
+          rows="3"
+          placeholder="Type your question here&hellip;"
+          class="w-full border border-gray-300 rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:border-transparent resize-y"
+        ></textarea>
+
+        <button
+          id="askBtn"
+          class="mt-3 bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2 px-6 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          Ask
+        </button>
+
+        <div id="answerStatus" class="mt-3 text-sm hidden"></div>
+
+        <!-- Answer display -->
+        <div id="answerContainer" class="mt-6 hidden">
+          <h3 class="text-md font-semibold mb-2">Answer</h3>
+          <div id="answerText" class="text-sm text-gray-700 leading-relaxed bg-gray-50 rounded-lg p-4"></div>
+          <div id="answerMeta" class="mt-3 text-xs text-gray-500 space-y-1"></div>
+          <h3 class="text-md font-semibold mt-5 mb-2">Citations</h3>
+          <div id="citationsList" class="space-y-2"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>

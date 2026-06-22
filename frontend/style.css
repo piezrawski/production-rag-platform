@@ -1,0 +1,20 @@
+/* Minimal custom styles for the RAG demo frontend.
+   Tailwind CSS handles the bulk of styling via CDN. */
+
+/* Smooth transitions for status messages */
+#uploadStatus,
+#answerStatus {
+  transition: opacity 0.2s ease;
+}
+
+/* Slightly nicer file input */
+input[type="file"]::file-selector-button {
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+/* Make textarea resize feel nicer */
+textarea {
+  min-height: 80px;
+  max-height: 200px;
+}

@@ -3,6 +3,7 @@ from time import perf_counter
 from uuid import uuid4
 
 from fastapi import FastAPI, Request
+from fastapi.staticfiles import StaticFiles
 
 from app.api.routes.answers import router as answers_router
 from app.api.routes.documents import router as documents_router
@@ -65,3 +66,5 @@ app.include_router(health_router)
 app.include_router(documents_router)
 app.include_router(search_router)
 app.include_router(answers_router)
+
+app.mount("/ui", StaticFiles(directory="frontend", html=True), name="frontend")
